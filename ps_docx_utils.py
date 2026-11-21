@@ -91,17 +91,31 @@ def copy_paragraph_list_before(target_doc, p_to_insert_before,paragraph_list):
     for p in paragraph_list:
         copy_paragraph_before(target_doc, p_to_insert_before,p)
 
+'''
 BLACK='b'
-RED='r' 
-def add_text(p,text, color=BLACK):
+RED='r'
+'''
+
+def add_text(p,text, handle=''):
     r = p.add_run(text)
     r.font.name='Times New Roman'
     r.font.size=152400
+    '''
     if color == RED:
         r.font.color.rgb = RGB_RED
         r.italic = True
+    '''
 
-#
+    #handle = "bir"
+    if 'b' in handle:
+        r.font.bold = True
+    if 'i' in handle:
+        r.font.italic = True
+    if 'r' in handle:
+        r.font.color.rgb = RGBColor(0xff, 0x00, 0x00)
+        r.font.italic = True
+
+
 #mode = whatever | html
 #html - turns red to italics
 def format_line(p, handle='', mode=''):

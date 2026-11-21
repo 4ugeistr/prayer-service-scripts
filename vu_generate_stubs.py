@@ -694,7 +694,7 @@ def insert_troparia(path,date):
 
             #Додаємо (2 р.) до першого тропаря на Бог Господь.
             if service == 'orthros' and troparion_label_count ==2:
-                add_text(troparia_block_to_copy[0]," (2 р.)","r")
+                pdu.add_text(troparia_block_to_copy[0]," (2 р.)","r")
 
             #міняємо богородичний на богородичний вечірні/
             if service == 'orthros' and re_result.group(1).startswith('М'):
@@ -823,7 +823,7 @@ def stretch_texts(qty_of_verses_requested, texts):
         return sum(result,[])
     else:
         return texts[:qty_of_verses_requested]
-
+'''
 # робимо всі "Священик" червоними та italic
 BLACK='b'
 RED='r'   
@@ -834,7 +834,8 @@ def add_text(p,text, color=BLACK):
     if color == RED:
         r.font.color.rgb = RGB_RED
         r.italic = True
-        
+'''
+
 def insert_dismissal(path,date):
     #print("Searching for dismissal")
     doc = docx.Document(path)
@@ -863,14 +864,14 @@ def insert_dismissal(path,date):
 
             try:
                 if re_result:
-                    add_text(p,re_result.group(1),color=RED)
-                    add_text(p,re_result.group(2))
-                    add_text(p,re_result.group(3),color=RED)
-                    add_text(p,re_result.group(4))
+                    pdu.add_text(p,re_result.group(1),'r')
+                    pdu.add_text(p,re_result.group(2))
+                    pdu.add_text(p,re_result.group(3),'r')
+                    pdu.add_text(p,re_result.group(4))
                 else:
                     re_result=re.search(f'^(Священник:)(.*?)$',p_bak)
-                    add_text(p,re_result.group(1),color=RED)
-                    add_text(p,re_result.group(2))
+                    pdu.add_text(p,re_result.group(1),'r')
+                    pdu.add_text(p,re_result.group(2))
             except:
                 print(p_bak)
                 raise
@@ -1169,9 +1170,150 @@ def insert_resurrection_gospel_parts(path,date):
             continue
 
     doc.save(path)
+def get_paremia(date):
+    paremia_doc = docx.Document(paremia_path)
+    month_found = False
+    day_found = False
+    readings = []
+    for p in paremia_doc.paragraphs:
+        if day_found:
+            print(f"Processing: {p.text[:40]}")
 
-def insert_paremia(path,date):
-    pass
+        text = p.text.strip()
+
+        if not month_found and not day_found and re.search(f'^Місяць {month_name}', text):
+            month_found = True
+            continue
+        if not month_found:
+            continue
+        if day_found and re.search(r'^Місяць ', text):
+            break
+
+    #menaion
+def insert_paremia(path, date):
+    doc = docx.Document(path)
+    reading_p = None
+    for p in doc.paragraphs:
+        if re.search(r'^Читання', p.text):
+            reading_p = p
+            break
+    if reading_p is None:
+        return
+    paremia_doc = docx.Document(paremia_path)
+    month_name = month_dic_reversed[date.month].lower()
+    print(f"Пробую замінити Паремії для")
+    month_found = False
+    day_found = False
+    readings = []
+
+    #???
+    current_reading = None
+
+    for p in paremia_doc.paragraphs:
+        if day_found:
+            print(f"Processing: {p.text[:40]}")
+
+        text = p.text.strip()
+        if not month_found and not day_found and re.search(f'^Місяць {month_name}', text):
+            month_found = True
+            continue
+        if not month_found:
+            continue
+        if day_found and re.search(r'^Місяць ', text):
+            break
+
+        # TODO needs refactoring
+        re_result = re.search(rf'^{date.day}\s', text)
+        if re_result:
+            day_found = True
+            print(f"Знайшли день {date.day} в пареміях.")
+            continue
+        if not day_found:
+            continue
+        if re.search(r'^\d+\s', text):
+            print("new day. breaking")
+            print(f"{text[:40]} \| {re.search(r'^\d+\s', text)}")
+            break
+        re_result = re.search(r'^Читання (\d+)', text)
+        print(re_result)
+        if re_result:
+            reading_no = int(re_result.group(1))
+            print(reading_no)
+            if reading_no > 3:
+                print(f'УВАГА: Для {date.day} {month_name} більше 3 читань. Пропускаємо.')
+                return
+            current_reading = reading_no
+            readings.append([])
+            continue
+        if current_reading and text:
+            readings[-1].append(p)
+            if len(readings[-1])>2:
+                print(f'УВАГА: Читання №{len(readings)} для дня {date.day} має більш ніж 2 параграфию.')
+
+
+    if not month_found:
+        print(f'УВАГА: Місяць {month_name} не знайдено в пареміях.')
+        return
+    if not day_found:
+        print(f'УВАГА: Для {date.day} {month_name} не знайдено читань в пареміях.')
+        return
+    if len(readings) != 3:
+        print(f'УВАГА: Для {date.day} {month_name} знайдено {len(readings)} читань. Пропускаємо.')
+        return
+    for i, reading in enumerate(readings):
+        if len(reading) < 2:
+            print(f'УВАГА: Для {date.day} {month_name} читання {i+1} неповне. Пропускаємо.')
+            return
+    delete_mode = False
+    ektenia_p = None
+    for p in doc.paragraphs:
+        if p is reading_p:
+            delete_mode = True
+            continue
+        if delete_mode and re.search(r'Єктенія усильного благання', p.text):
+            ektenia_p = p
+            break
+        if delete_mode:
+            pdu.delete_paragraph(p)
+    if ektenia_p is None:
+        print(f'УВАГА: Не знайдено Єктенія усильного благання в {path}')
+        return
+
+
+
+
+    for reading in readings:
+
+        re_result=re.search("^.*(\(.*?\))$",reading[1])
+        if re_result:
+            reading.append(re_result.groups(1))
+            reading[-2].text = " (".join(reading[-2].text.split(" (")[:-1])
+
+        vyholos = reading[0].text.strip()
+        #text = reading[1]
+
+        if not vyholos.endswith('.'):
+            vyholos += '.'
+        p_new = ektenia_p.insert_paragraph_before()
+        pdu.add_text(p_new, 'Диякон:', 'r')
+        pdu.add_text(p_new, ' Премудрість.')
+        p_new.paragraph_format.space_after = Pt(6)
+        p_new = ektenia_p.insert_paragraph_before()
+        pdu.add_text(p_new, 'Чтець:', 'r')
+        pdu.add_text(p_new, f' {vyholos}')
+        p_new.paragraph_format.space_after = Pt(6)
+        p_new = ektenia_p.insert_paragraph_before()
+        pdu.add_text(p_new, 'Диякон:', 'r')
+        pdu.add_text(p_new, ' Будьмо уважні.',)
+        p_new.paragraph_format.space_after = Pt(6)
+        p_new = ektenia_p.insert_paragraph_before()
+        pdu.add_text(p_new, 'Чтець:', 'r')
+        pdu.add_text(p_new, f' {reading[1]}')
+        pdu.add_text(p_new, f' {reading[2]}','r')
+        p_new.paragraph_format.space_after = Pt(6)
+
+        print(f"Оновлено паремії для {date.day}")
+    doc.save(path)
 
 
 
