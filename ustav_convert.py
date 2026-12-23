@@ -16,7 +16,7 @@ python ustav_convert.py u Грудень Устав-Грудень.docx
 '''
 
 #MONTH = 'Січень'
-YEAR = 2026
+YEAR = 2027
 mode = easygui.choicebox('u - Юліанський, g - Григоріанський', 'Вибір календаря', ['u','g'])
 filehtm = f"temp_{YEAR}_{mode}.html"
 #filedoc = f'ustav-{YEAR}-{mode}.docx'
@@ -45,16 +45,30 @@ re_pattern={
         '(<p>\w+ )(\d{1,2})(.*?)(\n<p>.*?)(\d{1,2}) (\(\d{1,2}\)) ',
         '\g<1><b>\g<5></b> \g<6>,\g<3>\n<hr>\g<4>'
         ],
+    }
+re_pattern["g"]=re_pattern["u"]
+
+
+
+# legacy pre_2027
+'''
+re_pattern_2026={
+    "u":[
+        '(<p>\w+ )(\d{1,2})(.*?)(\n<p>.*?)(\d{1,2}) (\(\d{1,2}\)) ',
+        '\g<1><b>\g<5></b> \g<6>,\g<3>\n<hr>\g<4>'
+        ],
     "g":[
         '(<p>\w+ )(\d{1,2})(.*?)(\n<p>.*?)(\d{1,2}) (\(\d{1,2}\)) ',
         '\g<1><b>\g<5></b> \g<6>,\g<3>\n<hr>\g<4>'
         ]
     }
+'''
 
 CLEANR = re.compile('<a id="_.*?</a>')
 
 word_list = ['Вечірня', 'Вечірня з Літургією св. Василія Великого',
-             'Утреня', 'Часи',
+             'Утреня','Утреня Страстей Господа нашого Ісуса Христа','Надгробне',
+             'Часи',
              'Літургія Передосвячених Дарів',
              'Літургія',
              'Літургія св. Йоана Золотоустого','Літургія св. Василія Великого']
@@ -123,6 +137,8 @@ def apply_red_text_style(filename):
     return new_filename
 
 # Функція зливає в fallout.html рядки з помилками чи нестандартним форматуванням.
+''' OBSOLETE. need to check if can be salvaged.
+
 def get_fallout(filehtm, word=word_list[0], pattern=re_pattern['g'][0]):
     with open(filehtm, "r",encoding='utf-8') as f:
         l=f.readlines()
@@ -133,11 +149,13 @@ def get_fallout(filehtm, word=word_list[0], pattern=re_pattern['g'][0]):
     with open('fallout.html', "w",encoding='utf-8') as f:
         f.writelines([f'{k} {v}' for k,v in fallout.items()])
     return len(fallout)
+'''
 
 def reread():
     with open(filehtm, "r",encoding='utf-8') as html_file:
         content=html_file.read()
     return content
+
 # функція для футноутів
 def move_footnotes(filehtm,content):
     print("Running move_footnotes procedure.")
@@ -204,11 +222,12 @@ with open(filedoc_new, "rb") as docx_file:
 
 with open(filehtm, "w",encoding='utf-8') as html_file:
     html_file.write(content)
-
-''' Для дебагу. Сирий файл після первинної конвертації
+    
+#Для дебагу. Сирий файл після первинної конвертації
+#'''
 with open(filehtm+'_raw.html', "w", encoding='utf-8') as html_file:
     html_file.write(content)
-'''
+#'''
 
 # Розбиваємо файл на стрічки, попутно міняємо кутові дужки та видаляємо всі <br /> 
 with open(filehtm, 'r',encoding='utf-8') as f:
@@ -270,8 +289,11 @@ with open(filehtm, "r",encoding='utf-8') as html_file:
 
 
     # додаємо <hr> перед "Вечірня:"
-    content = re.sub('(<p><i>)(Вечірня|Літургія Передосвячених|Перед початком вечірні|У цей день|На вечірні)','<hr>\n\g<1>\g<2>',content)
-    content = re.sub('(<p><b>)(Примітка)','<hr>\n\g<1>\g<2>', content)
+    content = re.sub('(<p>(?:<i>|<b>|<strong>)*)(Вечірня|Літургія Передосвячених|Перед початком вечірні|У цей день|На вечірні)','<hr>\n\g<1>\g<2>',content)
+    # додаємо <hr> перед Утреня Страстей, Надгробне
+    content = re.sub('(<p>(?:<i>|<b>|<strong>)*)(Утреня Страстей|Надгробне)','<hr>\n\g<1>\g<2>',content)
+    # додаємо <hr> перед "Примітка:"
+    content = re.sub('(<p>(?:<i>|<b>|<strong>)*)(Примітка)','<hr>\n\g<1>\g<2>', content)
     # прибираємо зайві пробіли до і після заголовку служби
     for word in word_list:
         content=re.sub(f'<i> ({word})',f' <i>\g<1>',content)
@@ -293,9 +315,9 @@ with open(filehtm, "w",encoding='utf-8') as html_file:
 
 with open(filehtm,'w',encoding='utf-8') as f:
     # Переміщаємо дату зі строки 2 в строку 1
-    if mode=='u' or mode=='g':
-        content,sub_qty=re.subn(re_pattern[mode][0],re_pattern[mode][1],content)
-    #if mode=='g':
+    #if mode=='u' or mode=='g':
+    #    content,sub_qty=re.subn(re_pattern[mode][0],re_pattern[mode][1],content)
+    '''
     if mode=='g_old':
         month_parts = re.split(f'(?:<p><b>|<h1>){month_list_string}(?:</b></p>|</h1>)\n',content)
         if len(month_parts)!=24+1:
@@ -325,11 +347,13 @@ with open(filehtm,'w',encoding='utf-8') as f:
             content+=month_part
             
         sub_qty=sub_qty_total
+    '''
+    
     content = re.sub('<p> ','<p>',content)
-    content=re.subn("((\n.*?)(</p>)?(\n<hr>))","\g<2></p>\g<4>",content)[0]
+    content = re.subn("((\n.*?)(</p>)?(\n<hr>))","\g<2></p>\g<4>",content)[0]
 
     f.write(content)
-    print(f'Знайдено {sub_qty} випадків для переміщення дати. Деталі в dates.log')
+    #print(f'Знайдено {sub_qty} випадків для переміщення дати. Деталі в dates.log')
 
 #розкидуємо футноути по днях
 move_footnotes(filehtm,content)
@@ -373,12 +397,13 @@ for line in file_lines:
             file.close()
             #print("closing month")
 
+    ''' OBSOLETE. but need to 
     re_result=re.search("^<p>(<span>)?"+day_list_string,line)
     if re_result and file:
         file.close()
         header_finished = False
         #print("closing named_day:\n", line )
-
+    '''
 
     if line.startswith('<hr>'):
         header_finished = True
@@ -386,14 +411,14 @@ for line in file_lines:
     re_result= re.search('^<p>(?:<b>|<span>|<strong>)?(\d{1,2})',line)
     if re_result and month:
         #print("Found day", line)
+        header_finished = False
         day = int(re.search('^<p>(?:<b>|<span>|<strong>)?(\d{1,2})(.*)',line)[1])
-        header = re.sub(r'^(<p>)(<b>|<span>|<strong>)?(\d{1,2}\s?)(.*)',r'\g<1>\g<2>\g<4>',line)
-        header = re.sub('<span></span>', '', header)
+     
         if file:
             file.close()
             #print("closing day")
         file = open(f'{year_folder}\\{month:02}\\u{day:02}.html', 'w',encoding='utf-8')
-        file.writelines(header)
+        
         continue
 
     if file and not file.closed:
@@ -425,6 +450,6 @@ zip_html_files(YEAR, mode_modifier)
 #видаляємо тимчасовий docx файл
 os.remove(filedoc_new)
 #видаляємо тимчасовий html файл
-os.remove(filehtm)
+#os.remove(filehtm)
 
 print("Done.")

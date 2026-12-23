@@ -1521,7 +1521,8 @@ def update_stubs(draft_dic):
         if desc[0]=='мінея':
             #Якщо мінейний шаблон - вставити прокімен
             insert_prokimenon(desc[1], datetime(year_no, month_no, d).weekday()+1)
-            insert_paremia(desc[1], datetime(year_no, month_no, d))
+            #TODO gotta finish
+            #insert_paremia(desc[1], datetime(year_no, month_no, d))
 
         elif stichera_gv_matrix[d][1].isnumeric() and stichera_gv_matrix[d][1]!='0':
             #Якщо шаблон не мінеї і вказані стихири в матриці - вставити стихири ГВ

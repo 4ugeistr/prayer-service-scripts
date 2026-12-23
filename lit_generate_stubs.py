@@ -15,8 +15,8 @@ mode_dict={'u':'Юл',
 #select month
 month_no = datetime.now().month+1 if datetime.now().month!=12 else 1
 year_no = datetime.now().year if datetime.now().month!=12 else datetime.now().year+1
-month_no=9
-print("WARNING. Month_no OVERRIDE", month_no)
+#month_no=9
+#print("WARNING. Month_no OVERRIDE", month_no)
 
 month_dic = {'Січень':1,
               'Лютий':2,
@@ -163,6 +163,7 @@ def get_everyday_template_texts(path):
         
 def get_menaion_template_texts():
     template_dic={}
+    cur_date=None
     directory_path ="docx_resources\\Літургія\\Літургія - Мінея"
     all_files = os.listdir(directory_path)
     try:
@@ -173,30 +174,31 @@ def get_menaion_template_texts():
     print(docx_file)
     doc = docx.Document("docx_resources\\Літургія\\Літургія - Мінея\\"+docx_file)
     template_found=False
-    starting_tag_found=False
     
     for p in doc.paragraphs:
         
         re_result=re.search(f'^{month_dic_string} '+r'(\d+)',p.text)
         if re_result:
+            if template_found or cur_date:
+                print(f"Error: no </vidpust> found for {cur_date}")
+                raise Exception
             cur_date = int(re_result.group(2))
+            
+            continue
         
         re_result=re.search(f'<ustav',p.text)
         if re_result:
             template_dic[cur_date] = []
             template_found = True
-            starting_tag_found=True
             
-        if template_found and starting_tag_found:
+        if template_found :
             template_dic[cur_date].append(p)
 
         re_result=re.search(f'</vidpust',p.text)
         if re_result:
             #template_dic[cur_date]=template_dic[cur_date][1:]
             template_found=False
-            cur_date=None
-            starting_tag_found=False
-            
+            cur_date=None  
     
     #print(template_dic)
     return template_dic
